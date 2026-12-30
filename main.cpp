@@ -3,7 +3,7 @@
 #include <chrono>
 #include <thread>
 
-#include "graphics/graphics.cuh"
+#include "graphics/graphics.hpp"
 
 #include "helper/input.inl"
 
