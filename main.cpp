@@ -12,6 +12,7 @@ int main()
 	int width =  1600;
 	int height = 900;
 	sf::RenderWindow window(sf::VideoMode({width, height}), "Plooble");
+	bool open = true;
 #include "helper/event.inl"
 	sf::Texture frameBuffer;
 	Graphics g(width, height);
@@ -45,6 +46,7 @@ int main()
 		auto startTime = std::chrono::steady_clock::now();
 
 		window.handleEvents(onClose, onKeyPressed, onKeyReleased);
+		if (!window.isOpen()) break;
 
 		g.draw();
 
@@ -62,6 +64,5 @@ int main()
 			waitTime -= (std::chrono::steady_clock::now() - sleepStart).count();
 		}
 	}
-	g.End();
 	return 0;
 }

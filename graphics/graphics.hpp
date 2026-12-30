@@ -16,13 +16,14 @@ private:
 		cl::Device dev;
 		cl::Context ctx;
 		cl::CommandQueue queue;
+		cl::Kernel kern;
 		cl::ImageGL frame;
+		std::vector<cl::Memory> glObj;
     size_t imageSize;
 public:
     int Init(sf::Texture* tex);
     void draw();
     size_t getBufSize();
-    void End();
     Graphics(int width, int height);
 };
 

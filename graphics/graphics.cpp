@@ -11,7 +11,7 @@
 
 int Graphics::Init(sf::Texture* tex)
 {
-	imageSize = dim.x * dim.y * 4;
+	imageSize = dim.x * dim.y;
 
 	std::vector<cl::Platform> plats;
 	cl::Platform::get(&plats);
@@ -58,42 +58,81 @@ int Graphics::Init(sf::Texture* tex)
 	cl_int err = 0;
 	// Create openCL context with selected device
 	ctx = cl::Context(dev, props, nullptr, nullptr, &err);
-	if (err) 
+	if (err != CL_SUCCESS) 
 	{
-		std::cout << "OpenCL context creation failed" << std::endl;
+		std::cout << "OpenCL context creation failed: " << err << std::endl;
 		return 1;
 	}
 
 	glFinish();
 	// Register frame buffer with OpenCL
 	frame = cl::ImageGL(ctx, CL_MEM_READ_WRITE, GL_TEXTURE_2D, 0, tex->getNativeHandle(), &err);
+	if (err != CL_SUCCESS)
+	{
+		std::cout << "OpenCL image creation failed: " << err << std::endl;
+		return 1;
+	}
 
-	std::ifstream sourceFile("kernel.cl");
-	std::string sourceCode( std::istreambuf_iterator<char>(sourceFile), (std::istreambuf_iterator<char>()));
-	cl::Program::Sources source(1, std::make_pair(sourceCode.c_str(), sourceCode.length()));
+	std::ifstream sourceFile;
+	std::string sourceCode;
+	sourceFile.exceptions(std::ifstream::failbit | std::ifstream::badbit);
+	try
+	{
+		sourceFile.open("graphics/kernel.cl");
+		std::stringstream stream;
+		stream << sourceFile.rdbuf();
+		sourceFile.close();
+		sourceCode = stream.str();
+	} catch (const std::ifstream::failure& e)
+	{
+		std::cout << "Error opening file: " << e.what() << std::endl;
+		return 1;
+	}
+
+	cl::Program::Sources source;
+	source.push_back(sourceCode);
 
 	// Make program from the source code
-	cl::Program program=cl::Program(ctx, source);
+	cl::Program program = cl::Program(ctx, source);
 
 	// Build the program for the device
-	program.build(dev);
+	if (program.build(dev) != CL_SUCCESS)
+	{
+		std::cout << "Error building: " << program.getBuildInfo<CL_PROGRAM_BUILD_LOG>(dev) << std::endl;
+		return 1;
+	}
+
+	kern = cl::Kernel(program, "draw", &err);
+	if (err != CL_SUCCESS)
+	{
+		std::cout << "Kernel creation failed: " << err << std::endl;
+		return 1;
+	}
+
+	kern.setArg(0, frame);
+
+	glObj.push_back(frame);
+
+	queue = cl::CommandQueue(ctx, dev);
 
 	return 0;
 }
 
 void Graphics::draw()
 {
+	glFinish();
+	queue.enqueueAcquireGLObjects(&glObj);
 
+	cl::NDRange workSize(dim.x, dim.y);
+
+	queue.enqueueNDRangeKernel(kern, cl::NullRange, workSize, cl::NDRange(1));
+	queue.enqueueReleaseGLObjects(&glObj);
+	queue.finish();
 }
 
 size_t Graphics::getBufSize()
 {
 	return imageSize;
-}
-
-void Graphics::End()
-{
-	//TODO: free buffers
 }
 
 Graphics::Graphics(int width, int height)
